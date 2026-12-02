@@ -1,0 +1,40 @@
+name: Nouveaux mods Hogwarts Legacy vers Discord
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # toutes les 15 minutes
+  workflow_dispatch:          # bouton « Run workflow » pour lancer à la main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: curseforge-notifier
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Chercher les nouveaux mods
+        run: python notifier.py
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+      - name: Sauvegarder la liste des mods déjà vus
+        if: always()
+        run: |
+          if [ -f seen_mods.json ] && [ -n "$(git status --porcelain seen_mods.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add seen_mods.json
+            git commit -m "Mise à jour des mods vus"
+            git push
+          fi
